@@ -1,0 +1,20 @@
+// Non-interactive sign-in logs - Verify the Conditional Access transformation
+// Purpose: Show per hour how many rows still have Conditional Access policy details after the transformation
+// Author: Christian Frohn - https://www.linkedin.com/in/frohn/
+// Time Range: Last 24 hours (by ingestion time)
+// When the transformation works: FailuresWithCAP = Failures, NonFailureWithCAP = NonFailureReportOnlyHits and Leaks = 0
+
+AADNonInteractiveUserSignInLogs
+| where ingestion_time() > ago(24h)
+| extend HasCAP = isnotempty(ConditionalAccessPolicies) and ConditionalAccessPolicies != "[]"
+| extend HasReportOnlyHit = ConditionalAccessPolicies has "reportOnlyFailure" or ConditionalAccessPolicies has "reportOnlyInterrupted"
+| summarize
+    Rows = count(),
+    WithCAP = countif(HasCAP),
+    Failures = countif(ConditionalAccessStatus == "failure"),
+    FailuresWithCAP = countif(ConditionalAccessStatus == "failure" and HasCAP),
+    NonFailureWithCAP = countif(ConditionalAccessStatus != "failure" and HasCAP),
+    NonFailureReportOnlyHits = countif(ConditionalAccessStatus != "failure" and HasReportOnlyHit),
+    Leaks = countif(ConditionalAccessStatus != "failure" and HasCAP and not(HasReportOnlyHit))
+    by Ingested = bin(ingestion_time(), 1h)
+| order by Ingested asc

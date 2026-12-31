@@ -1,0 +1,18 @@
+// Non-interactive sign-in logs - Estimate saving from the Conditional Access transformation
+// Purpose: Show how much of AADNonInteractiveUserSignInLogs is the ConditionalAccessPolicies column, and how much the transformation would remove
+// Author: Christian Frohn - https://www.linkedin.com/in/frohn/
+// Time Range: Last 24 hours
+// Run this before creating the transformation. estimate_data_size is an estimate, use it to compare - not as an exact billing number
+
+AADNonInteractiveUserSignInLogs
+| where TimeGenerated > ago(1d)
+| extend CAPJson = tostring(ConditionalAccessPolicies)
+| extend Keep = ConditionalAccessStatus == "failure" or CAPJson has "reportOnlyFailure" or CAPJson has "reportOnlyInterrupted"
+| summarize
+    Rows = count(),
+    RowsKeepingCAP = countif(Keep),
+    TotalMB = round(sum(estimate_data_size(*)) / 1024.0 / 1024.0, 1),
+    CAPMB = round(sum(estimate_data_size(CAPJson)) / 1024.0 / 1024.0, 1),
+    RemovedMB = round(sumif(estimate_data_size(CAPJson), not(Keep)) / 1024.0 / 1024.0, 1)
+| extend CAPShareOfTable = strcat(round(100.0 * CAPMB / TotalMB, 1), "%")
+| extend EstimatedSaving = strcat(round(100.0 * RemovedMB / TotalMB, 1), "%")

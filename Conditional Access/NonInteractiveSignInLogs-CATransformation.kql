@@ -1,0 +1,9 @@
+// Non-interactive sign-in logs - Conditional Access transformation (workspace transformation / DCR)
+// Purpose: Keep ConditionalAccessPolicies only on sign-ins blocked by Conditional Access, or where a report-only policy would block or interrupt. Empty it on all other sign-ins
+// Author: Christian Frohn - https://www.linkedin.com/in/frohn/
+// Use: Log Analytics workspace > Tables > AADNonInteractiveUserSignInLogs > Create transformation > Transformation editor
+
+source
+| extend CAPJson = tostring(ConditionalAccessPolicies)
+| extend ConditionalAccessPolicies = iif(ConditionalAccessStatus == "failure" or CAPJson has "reportOnlyFailure" or CAPJson has "reportOnlyInterrupted", CAPJson, "")
+| project-away CAPJson

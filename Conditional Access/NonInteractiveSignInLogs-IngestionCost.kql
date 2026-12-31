@@ -1,0 +1,14 @@
+// Non-interactive sign-in logs - Ingestion cost
+// Purpose: Show how many GB AADNonInteractiveUserSignInLogs ingests per day and estimate the monthly cost
+// Author: Christian Frohn - https://www.linkedin.com/in/frohn/
+// Time Range: Last 30 days
+// Set PricePerGB to your price per GB for your region and pricing tier (Log Analytics, or Microsoft Sentinel if enabled on the workspace)
+
+let PricePerGB = 0.0;
+Usage
+| where TimeGenerated > ago(30d)
+| where DataType == "AADNonInteractiveUserSignInLogs"
+| where IsBillable == true
+| summarize GBPerDay = sum(Quantity) / 1024 by Day = bin(TimeGenerated, 1d)
+| summarize AvgGBPerDay = round(avg(GBPerDay), 3), MaxGBPerDay = round(max(GBPerDay), 3), TotalGB30Days = round(sum(GBPerDay), 3)
+| extend EstimatedMonthlyCost = round(AvgGBPerDay * 30 * PricePerGB, 2)
